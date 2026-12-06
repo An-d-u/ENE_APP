@@ -23,7 +23,7 @@ class ChatActionRepositoryTest {
         override suspend fun open(endpoint: Endpoint, expectedServerId: String, token: String?, pairing: Boolean): CompanionSocket {
             if (socket.cancelled) socket = Socket()
             sockets.add(socket)
-            socket.offer(Ready(serverId, epoch, conversation, 1, capabilities))
+            socket.offer(Ready(serverId, epoch, conversation, 1, capabilities, max_text_bytes = 65536))
             if (capabilities.isNotEmpty()) socket.offer(ExtensionsReady(1, epoch, id(40), capabilities))
             return socket
         }
@@ -58,7 +58,10 @@ class ChatActionRepositoryTest {
             assertTrue(transport.socket.sent.none { it is SendText })
             assertEquals("가상 별도의 새 초안", repo.state.value.draft)
             assertFalse(repo.state.value.canSend)
-            transport.socket.offer(RequestStatus(epoch, conversation, id(99), "completed")); runCurrent()
+            transport.socket.offer(RequestStatus(epoch, conversation, id(99), "completed"))
+            transport.socket.offer(RequestStatus(epoch, conversation, sent.request_id, "accepted"))
+            transport.socket.offer(ErrorMessage("rate_limited", sent.request_id)); runCurrent()
+            assertEquals("accepted", repo.state.value.chatActions.progress)
             assertTrue(repo.state.value.chatActions.busy)
         } finally { repo.close(); runCurrent() }
     }

@@ -139,7 +139,7 @@ class ChatActionStateTest {
     @Test fun limitsPrivateCommandsAndDraftToStringStaySafe() {
         val state = active()
         state.openEditor(id(5))
-        for (value in listOf("   ", "/note synthetic", "가".repeat(5462))) {
+        for (value in listOf("   ", "/note synthetic", "가".repeat(21846))) {
             state.editText(value); assertFalse(state.view.editor?.canSubmit == true); assertNull(state.createEdit())
         }
         state.editText("가상의 분홍색 타원")

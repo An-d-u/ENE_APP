@@ -73,6 +73,12 @@ class CharacterControls(private val commandId: () -> String = { UUID.randomUUID(
         return true
     }
 
+    fun rateLimited(commandId: String): Boolean {
+        if (pending?.command_id != commandId) return false
+        pending = null; phase = "editing"; lastResult = "rate_limited"
+        return true
+    }
+
     fun deliveryUnknown() {
         if (phase != "sending") return
         pending = null; phase = "refreshing"; lastResult = "unknown"

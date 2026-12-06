@@ -6,6 +6,8 @@ import org.junit.Test
 class ImagePolicyTest {
     @Test fun originalBoundsAreValidatedBeforeDecode() {
         assertEquals(1, ImagePolicy.sampleSize(2048, 1000))
+        val sample = ImagePolicy.sampleSize(4097, 2048)
+        assertTrue((4097 + sample - 1) / sample <= 2048)
         assertEquals(16, ImagePolicy.sampleSize(32768, 1000))
         assertThrows(IllegalArgumentException::class.java) { ImagePolicy.sampleSize(32769, 1) }
         assertThrows(IllegalArgumentException::class.java) { ImagePolicy.sampleSize(10001, 10000) }

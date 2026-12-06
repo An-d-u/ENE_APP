@@ -10,7 +10,7 @@ object ImagePolicy {
     fun sampleSize(width: Int, height: Int): Int {
         require(width in 1..32768 && height in 1..32768 && width.toLong() * height <= 100_000_000) { "image_dimensions" }
         var sample = 1
-        while (maxOf(width, height) / sample > 2048) sample *= 2
+        while (maxOf(width, height) > 2048 * sample) sample *= 2
         return sample
     }
     fun readBounded(input: InputStream): ByteArray {

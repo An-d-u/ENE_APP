@@ -81,6 +81,7 @@ class SttSession(private val input: InputSession, private val recorder: Recordin
             else -> Unit
         }
     }
+    fun rateLimited(commandId: String) { if (command == commandId) cancel("rate_limited") }
     fun cancel(reason: String = "recording_cancelled") {
         val id = command ?: return
         command = null; recorder.cancel(); job?.cancel(); ready?.cancel(); input.cancelUploads("pcm")

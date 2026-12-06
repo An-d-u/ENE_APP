@@ -24,7 +24,7 @@ private val diagnosticCodes = RETRYABLE_CONNECTION_CODES + TLS_FAILURE_CODES + s
     "connection_failed", "authorization_revoked", "authorization_unconfirmed", "registration_changed", "registration_lost",
     "invalid_connection_settings", "tls_repair_required", "unsupported_version", "invalid_server_info", "server_mismatch", "unexpected_server",
     "pairing_expired", "pairing_denied", "pairing_rejected", "registration_save_failed", "registration_clear_failed", "snapshot_too_large",
-    "connection_settings_save_failed", "character_cache_cleanup_failed", "text_too_large", "conversation_changed",
+    "connection_settings_save_failed", "character_cache_cleanup_failed", "text_too_large", "pc_text_too_large", "conversation_changed",
     "discovery_busy", "discovery_cooldown", "discovery_no_wifi", "discovery_unavailable", "discovery_network_unavailable",
     "discovery_network_changed", "discovery_start_failed", "discovery_stop_failed", "discovery_resolver_busy", "discovery_no_candidates",
 )

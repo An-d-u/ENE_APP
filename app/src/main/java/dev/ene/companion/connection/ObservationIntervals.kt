@@ -79,6 +79,8 @@ internal class SharedObservationIntervals(private val nowMillis: () -> Long) {
         if (sender?.invoke(message) != true) fail()
     }
 
+    fun rateLimited(id: String) { if (queryId == id) fail() }
+
     fun tick() {
         if (queryId != null && nowMillis() >= deadline) fail()
     }

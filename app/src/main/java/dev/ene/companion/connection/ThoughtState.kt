@@ -40,6 +40,12 @@ internal class ThoughtState(private val ready: Ready, private val nowMillis: () 
         if (entries[id]?.status == "error") entries = entries - id
     }
 
+    fun rateLimited(id: String) {
+        val request = pending?.takeIf { it.query_id == id } ?: return
+        pending = null
+        if (request.message_id in visibleIds) entries = entries + (request.message_id to ThoughtContent("error"))
+    }
+
     fun nextRequest(): ThoughtRequest? {
         val current = context ?: return null
         val base = snapshot ?: return null

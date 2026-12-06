@@ -32,7 +32,7 @@ class ChatActionPresentationTest {
         val synthetic = "synthetic-private-provider-detail"
         assertFalse(chatActionReason(synthetic).contains(synthetic))
         assertTrue(chatActionReason("result_unknown").contains("자동"))
-        assertTrue(chatActionReason("text_too_large").contains("16"))
+        assertTrue(chatActionReason("text_too_large").contains("64"))
     }
     @Test fun terminalConfirmationTakesPriorityOverProcessing() {
         val state = ConnectionViewState(phase = ConnectionPhase.CONNECTED, processing = ProcessingState("responding", "synthetic-request"))

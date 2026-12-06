@@ -29,13 +29,16 @@ class ChatImages(private val input: InputSession, private val scope: CoroutineSc
         (entries.keys + loads.keys).filter { it !in public }.toSet().forEach { invalidate(it) }
         queries.entries.removeAll { now() - it.value.third > 5000 }
         for (id in visible.filter { it in public }) {
-            if (queries.values.any { it.first == id } || loads[id]?.isActive == true || id in checked) continue
+            if (queries.values.any { it.first == id } || loads[id]?.isActive == true || now() < checked.getOrDefault(id, Long.MIN_VALUE)) continue
             val c = input.context
             val query = UUID.randomUUID().toString()
             queries[query] = Triple(id, value.conversationRevision, now())
-            checked[id] = now()
+            checked[id] = Long.MAX_VALUE
             send(ChatImagesRequest(c.registrationGeneration, c.serverEpoch, c.connectionGeneration, c.conversationId, query, id, value.conversationRevision))
         }
+    }
+    fun rateLimited(queryId: String) {
+        queries.remove(queryId)?.let { checked[it.first] = now() + 1000 }
     }
     private fun invalidate(id: String) {
         loads.remove(id)?.cancel(); entries.remove(id); checked.remove(id); revisions.remove(id)

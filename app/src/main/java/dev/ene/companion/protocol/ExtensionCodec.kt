@@ -34,7 +34,12 @@ object ExtensionCodec {
     private val emotionMotions = setOf("joy", "shy", "sad", "confused", "angry", "worried", "sulk", "smug",
         "love", "pervert", "pathetic", "eyeclose", "dizzy", "none")
 
-    fun wireLimit(kind: String): Int = if (kind in smallTypes || kind in intervalTypes) 2048 else if (kind == "character_settings_patch") 49152 else 65536
+    fun wireLimit(kind: String): Int = when (kind) {
+        in smallTypes, in intervalTypes -> 2048
+        "character_settings_patch" -> 49152
+        "send_text", "chat_action", "chat_images_send", "camera_question", "stt_result" -> ProtocolCodec.MAX_WIRE_BYTES
+        else -> 65536
+    }
 
     fun negotiate(offered: Set<String>, supported: Set<String> = emptySet()): Set<String> {
         val common = (offered intersect supported intersect capabilities).toMutableSet()

@@ -60,6 +60,12 @@ class InputRepositoryTest {
         transport.allowPhotos(); runCurrent()
         assertEquals(ConnectionPhase.CONNECTED, repo.state.value.phase)
     }
+    @Test fun pcWebpPhotosAcceptRealisticDimensionsAndKeepTheEdgeLimit() {
+        val photo = ChatImageInfo(id(91), 4032, 3024, "image/webp")
+        val state = ChatImagesState(1, epoch, id(40), conversation, id(92), id(93), 1, 1, listOf(photo))
+        assertEquals(state, ProtocolCodec.decode(ProtocolCodec.encode(state)))
+        assertThrows(ProtocolException::class.java) { ProtocolCodec.encode(state.copy(images = listOf(photo.copy(width = 4097)))) }
+    }
     @Test fun photoOnlySendUploadsOnlyAfterSendAndClearsOnlyOnAcceptance() = runTest {
         val transport = Transport(); val photos = Photos(); val repo = repository(transport, photos)
         try {
@@ -72,10 +78,31 @@ class InputRepositoryTest {
             val send = transport.socket.sent.filterIsInstance<ChatImagesSend>().single()
             assertEquals("", send.text)
             assertEquals(1, repo.photos.value.images.size)
+            transport.socket.offer(RequestStatus(epoch, conversation, send.request_id, "reserved"))
+            transport.socket.offer(ErrorMessage("rate_limited", send.request_id)); runCurrent()
+            assertFalse(repo.state.value.canSend)
             transport.socket.offer(RequestStatus(epoch, conversation, send.request_id, "accepted", message_id = id(92))); runCurrent()
             assertTrue(repo.photos.value.images.isEmpty())
             assertEquals(1, photos.removed)
             assertFalse(repo.state.value.canSend)
+        } finally { repo.close(); runCurrent() }
+    }
+    @Test fun limitedPhotoReservationKeepsDraftAndAllowsAnotherSend() = runTest {
+        val transport = Transport(); val repo = repository(transport)
+        try {
+            connect(repo, transport)
+            val caption = "가".repeat(21845)
+            repo.selectPhotos(listOf("content://synthetic/photo")); repo.editDraft(caption); runCurrent()
+            repo.sendDraft(); runCurrent(); transport.allowPhotos(); runCurrent()
+            val reserve = transport.socket.sent.filterIsInstance<InputReserve>().single()
+            transport.socket.incoming.trySend("""{"type":"error","protocol_version":1,"code":"rate_limited","command_id":"${reserve.command_id}"}""")
+            runCurrent()
+            assertEquals("rate_limited", repo.state.value.inputNotice)
+            assertEquals(ConnectionPhase.CONNECTED, repo.state.value.phase)
+            assertEquals(0, transport.uploaded)
+            assertTrue(repo.state.value.canSend)
+            repo.sendDraft(); runCurrent(); transport.allowPhotos(); runCurrent(); transport.reserve(); runCurrent()
+            assertEquals(caption, transport.socket.sent.filterIsInstance<ChatImagesSend>().single().text)
         } finally { repo.close(); runCurrent() }
     }
     @Test fun changedDraftRequiresReviewAndDisconnectInvalidatesReview() = runTest {

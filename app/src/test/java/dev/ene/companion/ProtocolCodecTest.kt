@@ -39,12 +39,12 @@ class ProtocolCodecTest {
     @Test
     fun utf8ByteLimitAndDepthLimit() {
         val prefix = """{"type":"send_text","protocol_version":1,"server_epoch":"00000000-0000-4000-8000-000000000001","conversation_id":"00000000-0000-4000-8000-000000000002","request_id":"00000000-0000-4000-8000-000000000003","text":""""
-        ProtocolCodec.decode(prefix + "🪐".repeat(4096) + "\"}")
+        ProtocolCodec.decode(prefix + "🪐".repeat(16384) + "\"}")
         assertEquals("text_too_large", assertThrows(ProtocolException::class.java) {
-            ProtocolCodec.decode(prefix + "🪐".repeat(4097) + "\"}")
+            ProtocolCodec.decode(prefix + "🪐".repeat(16385) + "\"}")
         }.code)
         assertEquals("message_too_large", assertThrows(ProtocolException::class.java) {
-            ProtocolCodec.decode(" ".repeat(65537))
+            ProtocolCodec.decode(" ".repeat(262145))
         }.code)
         assertThrows(ProtocolException::class.java) {
             ProtocolCodec.decode("""{"type":"hello","protocol_version":1,"extra":${"[".repeat(20)}0${"]".repeat(20)}}""")

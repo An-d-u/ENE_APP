@@ -14,7 +14,15 @@ sealed class WireMessage {
 data class Hello(val capabilities: List<String> = emptyList()) : WireMessage()
 
 @Serializable @SerialName("ready")
-data class Ready(val server_id: String, val server_epoch: String, val conversation_id: String, val registration_generation: Long, val capabilities: List<String> = emptyList()) : WireMessage()
+data class Ready(val server_id: String, val server_epoch: String, val conversation_id: String, val registration_generation: Long,
+                 val capabilities: List<String> = emptyList(), val max_text_bytes: Long? = null) : WireMessage() {
+    val textLimit: Int get() = minOf(max_text_bytes ?: 16_384L, ProtocolCodec.MAX_TEXT_BYTES.toLong()).toInt()
+    fun textLimitError(text: String): String? = when (text.toByteArray(Charsets.UTF_8).size) {
+        in 0..textLimit -> null
+        in 0..ProtocolCodec.MAX_TEXT_BYTES -> "pc_text_too_large"
+        else -> "text_too_large"
+    }
+}
 
 @Serializable @SerialName("sync_request")
 data class SyncRequest(val pending_request_ids: List<String> = emptyList()) : WireMessage()
@@ -59,7 +67,9 @@ data class Ping(val nonce: String) : WireMessage()
 data class Pong(val nonce: String) : WireMessage()
 
 @Serializable @SerialName("error")
-data class ErrorMessage(val code: String, val request_id: String? = null) : WireMessage()
+data class ErrorMessage(val code: String, val request_id: String? = null, val command_id: String? = null,
+                        val query_id: String? = null, val rejected_type: String? = null,
+                        val camera_generation: Long? = null) : WireMessage()
 
 @Serializable
 data class PublicMessage(val id: String, val role: String, val text: String, val displayed_at: String, val request_id: String? = null, val attachment_unsupported: Boolean? = null) {
