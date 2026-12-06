@@ -11,7 +11,9 @@ class SttDraftTest {
         assertNull(captured.append("another", 3, "예시", "가상의 결과"))
     }
     @Test fun combinedUtf8LimitIsCheckedBeforeAppending() {
-        assertNull(SttDraft("scope", 0).append("scope", 0, "a".repeat(16384), "b"))
+        val text = "가".repeat(21844)
+        assertEquals(text + "\nabc", SttDraft.appendText(text, "abc"))
+        assertNull(SttDraft.appendText(text, "abcd"))
         assertEquals("가상", SttDraft("scope", 0).append("scope", 0, "", "가상"))
     }
 }

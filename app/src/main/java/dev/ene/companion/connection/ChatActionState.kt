@@ -8,6 +8,7 @@ data class MessageEditor(
     val targetId: String, val serverEpoch: String, val conversationId: String,
     val revision: Long, val text: String, val attachmentRetained: Boolean,
     val open: Boolean = true, val canSubmit: Boolean = false, val reason: String? = null,
+    val maxTextBytes: Int = ProtocolCodec.MAX_TEXT_BYTES,
 ) {
     override fun toString(): String = "MessageEditor(open=$open)"
 }
@@ -165,6 +166,17 @@ internal class ChatActionState(
         }
     }
 
+    fun rejectedBeforeAdmission(requestId: String, code: String) {
+        val active = pending ?: return
+        if (active.message.request_id != requestId || active.state != "sending" || active.querying || active.terminal != null) return
+        pending = null; notice = code
+        if (active.message.kind == "edit") editor = editor?.copy(open = true)
+    }
+
+    fun rateLimited(queryId: String) {
+        if (query?.message?.query_id == queryId) { query = null; retryAfter = nowMillis() + 500 }
+    }
+
     fun nextQuery(): ChatActionsRequest? {
         val connection = context ?: return null
         if (!supported || query != null || nowMillis() < retryAfter) return null
@@ -204,7 +216,7 @@ internal class ChatActionState(
 
     private fun inputError(text: String): String? {
         if (text.all { it.isWhitespace() || it == '\u0085' }) return "invalid_message"
-        if (text.toByteArray(Charsets.UTF_8).size > ProtocolCodec.MAX_TEXT_BYTES) return "text_too_large"
+        server?.textLimitError(text)?.let { return it }
         if (Regex("^/(note|diary|obs)(?:\\s|$)", RegexOption.IGNORE_CASE).containsMatchIn(text.trim())) return "unsupported_command"
         return null
     }
@@ -224,7 +236,7 @@ internal class ChatActionState(
         val localReason = when { !supported -> "not_supported"; context == null || !synced || state == null || !agrees(state) -> "syncing"; busy -> "busy"; else -> null }
         val editable = editor?.let { value ->
             val error = if (!editorCurrent(value)) "stale_target" else inputError(value.text)
-            value.copy(canSubmit = canEdit && error == null, reason = error ?: if (!canEdit) localReason ?: state?.edit_reason else null)
+            value.copy(canSubmit = canEdit && error == null, maxTextBytes = server?.textLimit ?: value.maxTextBytes, reason = error ?: if (!canEdit) localReason ?: state?.edit_reason else null)
         }
         return ChatActionsViewState(supported, state?.user_message_id, state?.assistant_message_id,
             canEdit, canReroll, localReason ?: state?.edit_reason ?: "syncing", localReason ?: state?.reroll_reason ?: "syncing",

@@ -41,6 +41,14 @@ class InputMediaTransportTest {
             assertEquals("Bearer $credential", request.headers["Authorization"])
         }
     }
+    @Test fun staticWebpThumbnailKeepsItsOriginalBytes() = runBlocking {
+        fixture { media, server, _ ->
+            val image = java.util.Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAdQywZVuv+BiOh/AAA=")
+            server.enqueue(MockResponse.Builder().body(okio.Buffer().write(image)).setHeader("Cache-Control", "no-store")
+                .setHeader("Content-Type", "image/webp").setHeader("X-ENE-Attachment-Revision", "1").build())
+            assertArrayEquals(image, media.thumbnail(id(4), id(5), 1))
+        }
+    }
     @Test fun thumbnailRevisionMismatchRedirectAndOversizeAreRejected() = runBlocking {
         val responses = listOf(
             MockResponse.Builder().code(302).setHeader("Location", "/another").build(),

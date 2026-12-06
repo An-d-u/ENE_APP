@@ -10,6 +10,8 @@ internal object InputCodec {
     private val stt = setOf("stt_limits_request", "stt_limits", "stt_begin", "stt_ready", "stt_transcribe", "stt_result", "stt_cancel")
     private val camera = setOf("camera_share", "camera_state", "camera_question", "camera_observation")
     const val CAMERA_BYTES = 1048576
+    private const val CHAT_IMAGE_BYTES = 10_485_760L
+    val chatImageMimes = setOf("image/jpeg", "image/png", "image/webp")
     val types = uploads + images + stt + camera
     val fromPhone = setOf("input_reserve", "input_cancel", "chat_images_send", "chat_images_request", "chat_images_limits_request",
         "stt_limits_request", "stt_begin", "stt_transcribe", "stt_cancel", "camera_share", "camera_question", "camera_observation")
@@ -77,7 +79,7 @@ internal object InputCodec {
                 put("purpose", purpose)
                 if (kind == "input_reserve") {
                     if (purpose == "camera") put("generation", ProtocolCodec.integer(body["generation"], 1))
-                    val maxBytes = when (purpose) { "image" -> 4194304L; "camera" -> CAMERA_BYTES.toLong(); else -> 960000L }
+                    val maxBytes = when (purpose) { "image" -> CHAT_IMAGE_BYTES; "camera" -> CAMERA_BYTES.toLong(); else -> 960000L }
                     val length = ProtocolCodec.integer(body["byte_length"], 1, maxBytes)
                     if (purpose == "pcm" && length % 2 != 0L) throw ProtocolException()
                     put("byte_length", length); put("sha256", digest(body["sha256"]))
@@ -90,8 +92,8 @@ internal object InputCodec {
                     val item = obj(value)
                     buildJsonObject {
                         put("upload_id", ProtocolCodec.uuid(item["upload_id"])); put("sha256", digest(item["sha256"]))
-                        put("byte_length", ProtocolCodec.integer(item["byte_length"], 1, 4194304))
-                        put("mime", choice(item["mime"], setOf("image/png", "image/jpeg")))
+                        put("byte_length", ProtocolCodec.integer(item["byte_length"], 1, CHAT_IMAGE_BYTES))
+                        put("mime", choice(item["mime"], chatImageMimes))
                     }
                 }
                 if (values.map { it["upload_id"] }.distinct().size != values.size) throw ProtocolException()
@@ -105,9 +107,9 @@ internal object InputCodec {
                     val values = array(body["images"], 0).map { value ->
                         val item = obj(value)
                         buildJsonObject {
-                            put("id", ProtocolCodec.uuid(item["id"])); put("width", ProtocolCodec.integer(item["width"], 1, 2048))
-                            put("height", ProtocolCodec.integer(item["height"], 1, 2048))
-                            put("mime", choice(item["mime"], setOf("image/png", "image/jpeg")))
+                            put("id", ProtocolCodec.uuid(item["id"])); put("width", ProtocolCodec.integer(item["width"], 1, 4096))
+                            put("height", ProtocolCodec.integer(item["height"], 1, 4096))
+                            put("mime", choice(item["mime"], chatImageMimes))
                         }
                     }
                     if (values.map { it["id"] }.distinct().size != values.size) throw ProtocolException()

@@ -134,6 +134,7 @@ internal fun inputNotice(code: String): String = when (code) {
     "photo_count_limit" -> "사진은 한 번에 최대 4장까지 첨부할 수 있습니다."
     "animated_image", "unsupported_image" -> "정지 사진(JPEG·PNG·WebP)을 선택해 주세요."
     "image_dimensions", "image_too_large" -> "사진의 크기가 제한을 넘습니다. 더 작은 사진을 선택해 주세요."
+    "rate_limited" -> errorDescription("rate_limited")
     "photo_send_failed" -> "사진을 보내지 못했습니다. 초안은 보관됩니다. 연결 상태를 확인하고 다시 시도해 주세요."
     else -> "입력을 처리하지 못했습니다. 선택한 파일과 PC 상태를 확인해 주세요."
 }
@@ -152,9 +153,10 @@ internal fun SttPanel(repository: ConnectionRepository, state: ConnectionViewSta
                     "microphone_permission" -> "음성 입력에는 마이크 권한이 필요합니다."
                     "recording_too_short" -> "녹음이 너무 짧습니다. 다시 녹음해 주세요."
                     "no_speech" -> "인식된 음성이 없습니다. 다시 녹음해 주세요."
+                    "rate_limited" -> inputNotice("rate_limited")
                     "stt_busy", "busy" -> "PC의 작업이 끝난 뒤 음성 입력을 다시 시작해 주세요."
                     "recording_cancelled", "recording_interrupted" -> "녹음이 취소되었습니다. 자동으로 다시 시작하지 않습니다."
-                    "text_too_large" -> "인식 결과와 초안을 합치면 16 KiB를 넘습니다. 초안을 줄여 주세요."
+                    "text_too_large" -> "인식 결과와 초안을 합치면 64 KiB를 넘습니다. 초안을 줄여 주세요."
                     else -> "음성을 인식하지 못했습니다. PC의 STT 설정을 확인해 주세요."
                 }
             }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)

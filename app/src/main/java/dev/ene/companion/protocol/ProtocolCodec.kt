@@ -21,8 +21,8 @@ class ProtocolException(val code: String = "invalid_message") : IllegalArgumentE
 
 /** 라이브러리의 느슨한 숫자 변환 전에 양쪽 계약의 자료형을 검사한다. */
 object ProtocolCodec {
-    const val MAX_WIRE_BYTES = 65536
-    const val MAX_TEXT_BYTES = 16384
+    const val MAX_WIRE_BYTES = 262144
+    const val MAX_TEXT_BYTES = 65536
     const val MAX_PUBLIC_TEXT_BYTES = 1048576
     const val MAX_SNAPSHOT_BYTES = 33554432
     const val MAX_MESSAGES = 50000
@@ -221,6 +221,7 @@ object ProtocolCodec {
                 "hello" -> put("capabilities", list(body["capabilities"] ?: JsonArray(emptyList()), 32) { symbol(it, capabilityPattern) })
                 "ready" -> {
                     session()
+                    if ("max_text_bytes" in body) put("max_text_bytes", integer(body["max_text_bytes"], 1))
                     put("server_id", uuid(body["server_id"]))
                     put("registration_generation", integer(body["registration_generation"], 1))
                     put("capabilities", list(body["capabilities"] ?: JsonArray(emptyList()), 32) { symbol(it, capabilityPattern) })
@@ -288,7 +289,11 @@ object ProtocolCodec {
                 "ping", "pong" -> put("nonce", uuid(body["nonce"]))
                 "error" -> {
                     put("code", symbol(body["code"]))
-                    if (body.containsKey("request_id")) put("request_id", uuid(body["request_id"]))
+                    for (key in listOf("request_id", "command_id", "query_id")) {
+                        if (key in body) put(key, uuid(body[key]))
+                    }
+                    if ("rejected_type" in body) put("rejected_type", symbol(body["rejected_type"]))
+                    if ("camera_generation" in body) put("camera_generation", integer(body["camera_generation"], 1))
                 }
                 else -> throw ProtocolException("unsupported_command")
             }

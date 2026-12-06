@@ -35,6 +35,13 @@ internal class DraftOutbox {
         return message
     }
 
+    fun rejectedBeforeAdmission(requestId: String, code: String) {
+        val current = pending ?: return
+        if (current.message.request_id == requestId && current.state == "sending" && !current.querying) {
+            pending = null; notice = code
+        }
+    }
+
     fun abandonBeforeSend(requestId: String) {
         if (pending?.message?.request_id == requestId) pending = null
     }

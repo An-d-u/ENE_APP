@@ -1,7 +1,12 @@
 package dev.ene.companion
 
 import dev.ene.companion.connection.*
-import dev.ene.companion.protocol.Hello
+import dev.ene.companion.protocol.*
+import dev.ene.companion.storage.ConnectionProfile
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
@@ -20,6 +25,50 @@ import org.junit.Test
 class TlsTransportTest {
     private val id = TlsTestCertificates.SERVER_ID
     private fun credentials() = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { java.security.SecureRandom().nextBytes(it) })
+
+    @Test fun limitedSyncAndSendRecoverOnTheSameAuthenticatedSocket() = runBlocking {
+        val ca = ConnectionRepositoryTest.ca
+        val epoch = ConnectionRepositoryTest.epoch
+        val conversation = ConnectionRepositoryTest.conversation
+        val requests = Channel<SendText>(2)
+        val peer = CompletableDeferred<WebSocket>()
+        MockWebServer().use { server ->
+            server.useHttps(HandshakeCertificates.Builder().heldCertificate(TlsTestCertificates.leaf(ca)).build().sslSocketFactory())
+            server.start()
+            server.enqueue(MockResponse.Builder().body("""{"server_id":"$id","protocol_versions":[1]}""").build())
+            server.enqueue(MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                var syncs = 0
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    peer.complete(webSocket)
+                    when (val frame = ProtocolCodec.decode(text)) {
+                        is Hello -> webSocket.send(ProtocolCodec.encode(Ready(id, epoch, conversation, 1, max_text_bytes = 65536)))
+                        is SyncRequest -> if (syncs++ == 0) webSocket.send(ProtocolCodec.encode(ErrorMessage("rate_limited", rejected_type = "sync_request")))
+                            else SessionFixtures.frames().forEach { webSocket.send(ProtocolCodec.encode(it)) }
+                        is SendText -> requests.trySend(frame)
+                        else -> Unit
+                    }
+                }
+            }).build())
+            val profiles = ConnectionRepositoryTest.Profiles().apply {
+                value = ConnectionProfile(id, listOf(Endpoint.parse("127.0.0.1", server.port)))
+            }
+            ConnectionRepository(ConnectionRepositoryTest.Registrations(ConnectionRepositoryTest.credentials()), profiles,
+                dispatcher = Dispatchers.Default.limitedParallelism(1)).use { repo -> withTimeout(8000) {
+                repo.foreground(true); repo.state.first { it.phase == ConnectionPhase.CONNECTED }
+                val text = "\"".repeat(65_536)
+                repo.editDraft(text).join(); repo.sendDraft().join()
+                val first = requests.receive()
+                peer.await().send(ProtocolCodec.encode(ErrorMessage("rate_limited", first.request_id)))
+                assertEquals(text, repo.state.first { it.canSend && it.errorCode == "rate_limited" }.draft)
+                repo.sendDraft().join()
+                val retry = requests.receive()
+                assertEquals(text, retry.text); assertNotEquals(first.request_id, retry.request_id)
+                peer.await().send(ProtocolCodec.encode(RequestStatus(epoch, conversation, retry.request_id, "completed")))
+                repo.state.first { it.draft.isEmpty() && it.phase == ConnectionPhase.CONNECTED }
+                assertEquals(2, server.requestCount)
+            } }
+        }
+    }
 
     @Test fun interruptedInfoBodyRemainsRetryable() = runBlocking {
         val ca = TlsTestCertificates.ca()

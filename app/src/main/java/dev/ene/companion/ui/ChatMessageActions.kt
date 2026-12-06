@@ -39,7 +39,8 @@ internal fun chatActionReason(code: String?): String = when (code) {
     "not_supported" -> "PC ENE를 최신 버전으로 업데이트해 주세요."
     "no_target", "stale_target", "revision_changed", "conversation_changed" -> "대상이 바뀌었습니다. 최신 대화를 확인해 주세요. 편집 초안은 보관됩니다."
     "ai_unavailable" -> "PC에서 AI 연결 상태를 확인해 주세요."
-    "text_too_large" -> "UTF-8 기준 16 KiB를 넘습니다. 내용을 줄이거나 PC에서 수정해 주세요."
+    "rate_limited", "pc_text_too_large" -> errorDescription(code)
+    "text_too_large" -> "UTF-8 기준 64 KiB를 넘습니다. 내용을 줄이거나 PC에서 수정해 주세요."
     "invalid_message" -> "빈 메시지는 보낼 수 없습니다. 입력 내용을 확인해 주세요."
     "unsupported_command" -> "파일 관련 명령은 PC에서 사용해 주세요."
     "result_unknown" -> "결과를 확정하지 못해 자동 재실행하지 않았습니다. 현재 대화를 확인한 뒤 직접 다시 시도해 주세요."
@@ -153,7 +154,7 @@ fun MessageEditDialog(editor: MessageEditor, onText: (String) -> Unit, onSubmit:
             Text("기존 메시지와 답변을 교체합니다. 새 메시지 입력창의 초안은 바뀌지 않습니다.")
             if (editor.attachmentRetained) Text("기존 첨부는 PC에 유지되며 수정한 텍스트와 함께 사용됩니다.")
             OutlinedTextField(editor.text, onText, label = { Text("수정할 내용") }, minLines = 3, maxLines = 8,
-                modifier = Modifier.fillMaxWidth(), supportingText = { Text("${editor.text.toByteArray(Charsets.UTF_8).size} / 16,384 바이트 · 앱 종료 시 초안 삭제") })
+                modifier = Modifier.fillMaxWidth(), supportingText = { Text("${editor.text.toByteArray(Charsets.UTF_8).size} / ${editor.maxTextBytes} 바이트 · 앱 종료 시 초안 삭제") })
             editor.reason?.let { Text(chatActionReason(it), style = MaterialTheme.typography.bodySmall) }
         }
     }, confirmButton = {

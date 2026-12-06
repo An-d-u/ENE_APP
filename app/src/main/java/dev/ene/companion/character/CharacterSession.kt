@@ -309,6 +309,7 @@ internal class CharacterSession(
         if (settingsView().available) settings?.preview(key, value, parameter)
         publishSettings()
     }
+    fun rateLimited(commandId: String) { settings?.rateLimited(commandId); publishSettings() }
     fun submitSettings() { if (settingsView().available) settings?.submit(); publishSettings() }
 
     private fun render(block: (CharacterRenderer) -> Unit) {

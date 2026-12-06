@@ -44,8 +44,15 @@ class CharacterSettingsStateTest {
         assertTrue(f.sent.isEmpty())
         f.editor.submit(); f.editor.submit()
         assertEquals(1, f.sent.size)
-        assertEquals(setOf("head_pat_strength"), f.sent.single().changes.keys)
+        val patch = f.sent.single()
+        assertEquals(setOf("head_pat_strength"), patch.changes.keys)
+        f.editor.rateLimited(audioId(99))
         assertTrue(f.editor.view.busy)
+        f.editor.rateLimited(patch.command_id)
+        assertFalse(f.editor.view.busy)
+        f.editor.submit()
+        assertEquals(patch.changes, f.sent.last().changes)
+        assertNotEquals(patch.command_id, f.sent.last().command_id)
     }
 
     @Test fun acceptedWaitsForFreshManifestAndConflictNeverRetries() {

@@ -89,6 +89,8 @@ class CharacterSettingsState(
         if (!runCatching { send(patch) }.getOrDefault(false)) unknown()
     }
 
+    fun rateLimited(id: String) { if (controls.rateLimited(id)) deadline = null }
+
     fun receive(result: CharacterSettingsResult) {
         if (!controls.receive(result)) return
         deadline = null; clearPreview(); restore(); requestSnapshot()

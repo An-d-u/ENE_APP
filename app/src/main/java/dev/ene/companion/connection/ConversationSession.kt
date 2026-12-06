@@ -3,7 +3,7 @@ package dev.ene.companion.connection
 import dev.ene.companion.protocol.*
 
 /** 한 소비자가 순서대로 호출한다. 큰 본문 해석은 Repository의 작업 dispatcher에서 수행한다. */
-internal class ConversationSession(ready: Ready, private val nowMillis: () -> Long) {
+internal class ConversationSession(val ready: Ready, private val nowMillis: () -> Long) {
     var serverEpoch = ready.server_epoch
         private set
     var conversationId = ready.conversation_id

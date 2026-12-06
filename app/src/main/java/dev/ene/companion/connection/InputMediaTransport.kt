@@ -1,5 +1,6 @@
 package dev.ene.companion.connection
 
+import dev.ene.companion.input.ImagePolicy
 import dev.ene.companion.protocol.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,13 +47,15 @@ internal class InputMediaTransport(private val tls: TlsClient, credential: Strin
                     if (response.code != 200 || response.header("Cache-Control") != "no-store" ||
                         response.header("Content-Encoding")?.let { it != "identity" } == true) throw ConnectionException("input_transfer_failed")
                     if (revision != null && (response.header("X-ENE-Attachment-Revision") != revision.toString() ||
-                        response.header("Content-Type") !in setOf("image/jpeg", "image/png"))) throw ConnectionException("stale_image")
+                        response.header("Content-Type") !in InputCodec.chatImageMimes)) throw ConnectionException("stale_image")
                     val limit = if (bytes == null) 131072L else 1024L
                     val source = response.body.source()
                     source.request(limit + 1)
                     if (source.buffer.size > limit) throw ConnectionException("input_too_large")
                     validate(); currentCoroutineContext().ensureActive()
                     source.buffer.readByteArray().also { body ->
+                        if (revision != null && response.header("Content-Type") == "image/webp")
+                            ImagePolicy.rejectAnimation(body, "image/webp")
                         if (bytes != null && (response.header("Content-Type")?.substringBefore(';') != "application/json" ||
                             ProtocolCodec.readObject(body.decodeToString(throwOnInvalidSequence = true), 1024)["status"] != JsonPrimitive("ready")))
                             throw ConnectionException("input_transfer_failed")
@@ -62,7 +65,7 @@ internal class InputMediaTransport(private val tls: TlsClient, credential: Strin
         }
     }
     override suspend fun upload(id: String, bytes: ByteArray) {
-        require(bytes.size in 1..4194304)
+        require(bytes.size in 1..ImagePolicy.IMAGE_BYTES)
         request("/companion/v1/input/${id(id)}", bytes, null)
     }
     override suspend fun thumbnail(message: String, image: String, revision: Long): ByteArray =

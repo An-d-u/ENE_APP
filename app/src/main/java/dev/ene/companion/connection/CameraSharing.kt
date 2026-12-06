@@ -25,6 +25,7 @@ internal class CameraSharing(private val scope: CoroutineScope) {
     private var camera: (suspend () -> ByteArray?)? = null
     private var pendingCapture: Deferred<InputImageRef?>? = null
     private var observation: Job? = null
+    private var shareRetry: Job? = null
     val preparingQuestion get() = pendingCapture != null
 
     fun connect(session: InputSession, sender: (WireMessage) -> Boolean) {
@@ -43,18 +44,33 @@ internal class CameraSharing(private val scope: CoroutineScope) {
 
     private fun invalidate() {
         acknowledged = false
+        shareRetry?.cancel(); shareRetry = null
         camera = null
         pendingCapture?.cancel()
         observation?.cancel()
     }
 
     private fun share(next: CameraShareView) {
-        val c = input?.context ?: return
+        if (input == null) return
         invalidate()
         val fresh = next.copy(generation = ++generation, observeAllowed = false)
         mutable.value = fresh
+        sendShare(fresh)
+    }
+
+    private fun sendShare(value: CameraShareView) {
+        val c = input?.context ?: return
         if (send?.invoke(CameraShare(c.registrationGeneration, c.serverEpoch, c.connectionGeneration,
-                c.conversationId, fresh.generation, fresh.lens, fresh.question, fresh.observe)) != true) disconnect()
+                c.conversationId, value.generation, value.lens, value.question, value.observe)) != true) disconnect()
+    }
+
+    fun rateLimited(epoch: Long) {
+        val session = input ?: return
+        if (epoch != generation || acknowledged || shareRetry?.isActive == true) return
+        shareRetry = scope.launch {
+            delay(1000)
+            if (session === input && epoch == generation && !acknowledged) sendShare(state.value)
+        }
     }
 
     fun configure(question: Boolean, observe: Boolean, lens: String) {
@@ -80,6 +96,7 @@ internal class CameraSharing(private val scope: CoroutineScope) {
             return
         }
         acknowledged = true
+        shareRetry?.cancel(); shareRetry = null
         if (!next.observeAllowed) observation?.cancel()
         mutable.value = next
     }

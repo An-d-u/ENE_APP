@@ -54,6 +54,30 @@ class CameraRepositoryTest {
         return epoch
     }
 
+    @Test fun limitedCameraShareRetriesOnlyTheCurrentUnconfirmedGeneration() = runTest {
+        val transport = Transport(); val repo = repository(transport)
+        fun reject(generation: Long) {
+            transport.socket.incoming.trySend("""{"type":"error","protocol_version":1,"code":"rate_limited","rejected_type":"camera_share","camera_generation":$generation}""")
+        }
+        try {
+            connect(repo, transport)
+            val initial = transport.socket.sent.filterIsInstance<CameraShare>().single()
+            reject(initial.generation); reject(initial.generation); runCurrent()
+            assertEquals(1, transport.socket.sent.filterIsInstance<CameraShare>().size)
+            advanceTimeBy(1500); runCurrent()
+            assertEquals(listOf(initial, initial), transport.socket.sent.filterIsInstance<CameraShare>())
+            transport.state(initial.generation); runCurrent()
+            repo.configureCameraShare(true, true, "front")
+            val old = repo.cameraShare.value.generation
+            reject(old); runCurrent(); repo.stopCameraShare()
+            val stopped = transport.socket.sent.filterIsInstance<CameraShare>().last()
+            reject(old); runCurrent(); advanceTimeBy(1500); runCurrent()
+            assertEquals(stopped, transport.socket.sent.filterIsInstance<CameraShare>().last())
+            assertFalse(stopped.question || stopped.observe)
+            assertEquals(1, transport.socket.sent.filterIsInstance<CameraShare>().count { it.generation == old })
+        } finally { repo.close(); runCurrent() }
+    }
+
     @Test fun phoneQuestionUsesOneCameraUploadOnlyAndAcknowledgesTheOrdinaryDraft() = runTest {
         val transport = Transport(); val repo = repository(transport)
         try {

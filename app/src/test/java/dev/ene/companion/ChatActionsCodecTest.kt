@@ -28,8 +28,8 @@ class ChatActionsCodecTest {
     @Test fun textLimitAndPrivacy() {
         val sample = cases[0].jsonObject.getValue("message").jsonObject
         fun message(text: String) = JsonObject(sample + ("text" to JsonPrimitive(text))).toString()
-        ProtocolCodec.decode(message("가".repeat(5461) + "a"))
-        assertEquals("text_too_large", assertThrows(ProtocolException::class.java) { ProtocolCodec.decode(message("가".repeat(5461) + "ab")) }.code)
+        ProtocolCodec.decode(message("가".repeat(21845) + "a"))
+        assertEquals("text_too_large", assertThrows(ProtocolException::class.java) { ProtocolCodec.decode(message("가".repeat(21845) + "ab")) }.code)
         val decoded = ProtocolCodec.decode(sample.toString())
         assertFalse(decoded.toString().contains(sample.getValue("text").jsonPrimitive.content))
         val context = ExtensionContext(1, sample.getValue("server_epoch").jsonPrimitive.content,

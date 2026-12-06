@@ -87,6 +87,7 @@ class ConnectionRepositoryTest {
         val opened = mutableListOf<Pair<Endpoint, String?>>()
         var firstCandidateFails = false
         var failure: String? = null
+        var advertisedLimit: Long? = null
         var readyEpoch = epoch
         var closed = false
         override suspend fun info(endpoint: Endpoint): ServerInfo {
@@ -98,7 +99,7 @@ class ConnectionRepositoryTest {
             opened.add(endpoint to token)
             failure?.let { throw ConnectionException(it, peerAuthenticated = it.startsWith("authorization_")) }
             if (socket.cancelled) socket = Socket()
-            if (!pairing) socket.offer(Ready(serverId, readyEpoch, conversation, 1))
+            if (!pairing) socket.offer(Ready(serverId, readyEpoch, conversation, 1, max_text_bytes = advertisedLimit))
             return socket
         }
         override fun close() { closed = true; socket.cancel() }
@@ -346,6 +347,7 @@ class ConnectionRepositoryTest {
             repo.sendDraft(); repo.sendDraft(); runCurrent()
             val sent = transport.socket.sent.filterIsInstance<SendText>().single()
             transport.socket.offer(RequestStatus(epoch, conversation, sent.request_id, "reserved")); runCurrent()
+            transport.socket.offer(ErrorMessage("rate_limited", sent.request_id)); runCurrent()
             assertEquals(sent.text, repo.state.value.draft)
             assertFalse(repo.state.value.canSend)
             repo.editDraft("다음 가상 도형을 적습니다."); runCurrent()
@@ -429,7 +431,7 @@ class ConnectionRepositoryTest {
         val repo = repository(Registrations(credentials())) { transport }
         try {
             repo.foreground(true); runCurrent(); SessionFixtures.frames().forEach(transport.socket::offer); runCurrent()
-            repo.editDraft("x".repeat(16_385)); repo.sendDraft(); runCurrent()
+            repo.editDraft("x".repeat(65_537)); repo.sendDraft(); runCurrent()
             assertEquals("text_too_large", repo.state.value.errorCode)
             assertEquals(ConnectionPhase.CONNECTED, repo.state.value.phase)
             assertFalse(transport.closed)
@@ -437,17 +439,26 @@ class ConnectionRepositoryTest {
         } finally { repo.close(); runCurrent() }
     }
 
-    @Test fun missingAcceptanceTriggersRecoveryQuery() = runTest {
+    @Test fun recoveryQueriesBeforeResendingAndRespectsTheCurrentPcsLimit() = runTest {
         val transports = mutableListOf<Transport>()
-        val repo = repository(Registrations(credentials())) { Transport().also(transports::add) }
+        val repo = repository(Registrations(credentials())) {
+            Transport().apply { advertisedLimit = if (transports.isEmpty()) 65536 else null }.also(transports::add)
+        }
         try {
             repo.foreground(true); runCurrent(); SessionFixtures.frames().forEach(transports[0].socket::offer); runCurrent()
-            repo.editDraft("가상 원뿔을 놓았습니다."); repo.sendDraft(); runCurrent()
+            repo.editDraft("가".repeat(6000)); repo.sendDraft(); runCurrent()
             val sent = transports[0].socket.sent.filterIsInstance<SendText>().single()
             advanceTimeBy(11_000); runCurrent()
             assertEquals(2, transports.size)
-            assertEquals(SyncRequest(listOf(sent.request_id)), transports[1].socket.sent.last())
+            val oldPc = transports[1].socket
+            assertEquals(SyncRequest(listOf(sent.request_id)), oldPc.sent.last())
+            oldPc.offer(RequestStatus(epoch, conversation, sent.request_id, "unknown"))
+            SessionFixtures.frames().forEach(oldPc::offer); runCurrent()
             assertEquals(sent.text, repo.state.value.draft)
+            assertEquals("pc_text_too_large", repo.state.value.errorCode)
+            repo.sendDraft(); runCurrent()
+            assertTrue(oldPc.sent.none { it is SendText })
+            assertEquals(ConnectionPhase.CONNECTED, repo.state.value.phase)
         } finally { repo.close(); runCurrent() }
     }
 

@@ -154,7 +154,11 @@ class ConnectionRepository(
     fun retryPhotos(): Job = command {
         val record = active ?: return@command
         if (photoOutbox.canRetry && mutableState.value.phase == ConnectionPhase.CONNECTED && record.session.snapshot?.processing?.phase == "idle") {
-            startPhotoTransfer(record, photoOutbox.retry())
+            val retry = photoOutbox.retry()
+            record.session.ready.textLimitError(retry.text)?.let { code ->
+                photoOutbox.failedBeforeSend(); publishDraft(); throw ConnectionException(code)
+            }
+            startPhotoTransfer(record, retry)
         }
     }
     private fun startPhotoTransfer(record: Active, pending: PhotoOutbox.Pending) {
@@ -325,8 +329,8 @@ class ConnectionRepository(
     fun sendDraft(): Job = command {
         val current = active ?: return@command
         if (!mutableState.value.canSend || current.session.syncing || current.pendingBaseHeaders > 0 || !current.mediaCurrent.get()) return@command
+        current.session.ready.textLimitError(drafts.draft)?.let { throw ConnectionException(it) }
         if (photos.value.images.isNotEmpty()) {
-            if (drafts.draft.toByteArray(Charsets.UTF_8).size > 16384) throw ConnectionException("text_too_large")
             val input = current.input ?: return@command
             val pending = photoOutbox.create(CharacterRepository.identity(current.credentials), input.context, drafts.draft, drafts.revision, photos.value.images)
             startPhotoTransfer(current, pending)
@@ -708,10 +712,20 @@ class ConnectionRepository(
             var pendingSyncHeaders = 0
             var headerEpoch = ready.server_epoch
             var headerConversation = ready.conversation_id
-            if (!socket.send(syncRequest(record))) throw ConnectionException("connection_closed")
+            var awaitingSync = false
+            var retrySyncAt: Long? = null
+            fun sendSync() {
+                if (!socket.send(syncRequest(record))) throw ConnectionException("connection_closed")
+                awaitingSync = true
+            }
+            sendSync()
             publishDraft()
             exchangeSession(socket, nowMillis, {
                 session.checkTimeout()
+                if (retrySyncAt?.let { nowMillis() >= it } == true) {
+                    retrySyncAt = null
+                    if (awaitingSync && session.syncing) sendSync()
+                }
                 sharedIntervals.tick()
                 pumpChatActions(record)
                 pumpThoughts(record)
@@ -762,6 +776,7 @@ class ConnectionRepository(
                 publishDraft()
                 extensions?.receive(it); character?.receive(it)
             }, onBaseHeader = { header ->
+                if (header is SnapshotBegin) { awaitingSync = false; retrySyncAt = null }
                 if (header is ResyncRequired || header is SnapshotBegin || (header is ChatEvent && header.op == "append")) {
                     record.thoughts?.pause()
                     publishThoughts()
@@ -814,13 +829,43 @@ class ConnectionRepository(
                 publishChatDisplay()
                 publishDraft()
             }) { frame ->
-                if (frame is ErrorMessage) throw ConnectionException(frame.code)
+                if (frame is ErrorMessage) {
+                    if (frame.code != "rate_limited") throw ConnectionException(frame.code)
+                    if (frame.request_id == null) {
+                        mutableState.value = mutableState.value.copy(errorCode = frame.code)
+                        record.input?.rateLimited(frame.command_id, frame.query_id)
+                        frame.command_id?.let { id ->
+                            record.stt?.rateLimited(id); record.character?.rateLimited(id)
+                        }
+                        frame.query_id?.let { id ->
+                            chatActions.rateLimited(id)
+                            sharedIntervals.rateLimited(id)
+                            record.thoughts?.rateLimited(id); publishThoughts()
+                            record.images?.rateLimited(id)
+                            if (id == record.photoLimitsQuery) {
+                                record.nextPhotoLimits = nowMillis() + 1000
+                                mutableState.value = mutableState.value.copy(inputNotice = frame.code)
+                            }
+                        }
+                        when (frame.rejected_type) {
+                            "sync_request" -> if (awaitingSync && session.syncing) retrySyncAt = nowMillis() + 500
+                            "camera_share" -> frame.camera_generation?.let(camera::rateLimited)
+                        }
+                    } else {
+                        drafts.rejectedBeforeAdmission(frame.request_id, frame.code)
+                        chatActions.rejectedBeforeAdmission(frame.request_id, frame.code)
+                        if (photoOutbox.rejectedBeforeAdmission(frame.request_id))
+                            mutableState.value = mutableState.value.copy(inputNotice = frame.code)
+                        publishDraft()
+                    }
+                    return@exchangeSession
+                }
                 val needsSync = withContext(decodeDispatcher) { session.consume(frame) }
                 if (frame is ResyncRequired || frame is SnapshotBegin) pendingSyncHeaders--
                 if (frame is ResyncRequired || frame is SnapshotBegin || frame is ChatEvent) record.pendingBaseHeaders--
                 if (record.pendingBaseHeaders > 0) chatActions.baseState(headerEpoch, headerConversation, false)
                 else chatActions.baseState(session.serverEpoch, session.conversationId, !session.syncing)
-                if (needsSync && !socket.send(syncRequest(record))) throw ConnectionException("connection_closed")
+                if (needsSync) sendSync()
                 if (frame is RequestStatus) {
                     if (photoOutbox.pending?.id == frame.request_id) {
                         photoOutbox.status(frame)?.let { accepted ->
@@ -845,9 +890,13 @@ class ConnectionRepository(
                     chatActions.snapshot(snapshot)
                     if (snapshot.processing.phase != "idle") record.stt?.cancel("recording_interrupted")
                     if (record.pendingBaseHeaders > 0) chatActions.baseState(headerEpoch, headerConversation, false)
-                    drafts.synchronized(snapshot)?.let {
-                        active?.responseDeadline = nowMillis() + 10_000
-                        if (!socket.send(it)) throw ConnectionException("connection_closed")
+                    drafts.synchronized(snapshot)?.let { retry ->
+                        val issue = ready.textLimitError(retry.text)
+                        if (issue != null) drafts.rejectedBeforeAdmission(retry.request_id, issue)
+                        else {
+                            record.responseDeadline = nowMillis() + 10_000
+                            if (!socket.send(retry)) throw ConnectionException("connection_closed")
+                        }
                     }
                     onSynchronized()
                     inputSynchronized(record, transport)

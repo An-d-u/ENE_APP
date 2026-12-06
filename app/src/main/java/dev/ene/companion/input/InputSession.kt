@@ -28,6 +28,10 @@ class InputSession(val context: ExtensionContext, private val media: InputMedia,
             else -> Unit
         }
     }
+    fun rateLimited(commandId: String?, queryId: String?) {
+        commandId?.let { waiting[it]?.completeExceptionally(ConnectionException("rate_limited")) }
+        queryId?.let { limits[it]?.completeExceptionally(ConnectionException("rate_limited")) }
+    }
     suspend fun photoLimits(): ChatImagesLimits {
         check(!closed)
         val c = context
