@@ -28,7 +28,7 @@
 </p>
 
 > [!IMPORTANT]
-> **Source-only distribution:** Prebuilt APKs, Cubism Core, Live2D SDK archives, and model files are not included in this repository. Follow the [Local build, installation & LAN testing guide](docs/en/build-and-install.md) before building. This app requires a paired desktop instance of [ENE](https://github.com/An-d-u/ENE) on the same private LAN.
+> **Source-only distribution:** Prebuilt APKs, Cubism Core, Live2D SDK archives, and model files are not included in this repository. Follow the [Local build, installation & LAN testing guide](docs/en/build-and-install.md) before building. This app requires a paired desktop instance of [ENE](https://github.com/An-d-u/ENE) on the same private LAN (or connected across networks via a private mesh VPN such as Tailscale — see [Remote Connection Guide](docs/en/remote-connection.md)).
 
 ---
 
@@ -55,7 +55,7 @@
 | **Camera & Scene Awareness** | Opt-in **＋ → Camera Share** (front/rear lens), on-demand camera questions & proactive observation, PC-synced intervals (default 30s / 300s) and context turns (0–20, default 5), photo-frame **Seen Scene** summary viewer |
 | **Media & Voice** | Attach up to 4 JPEG/PNG/static WebP photos (EXIF & filename stripped), **＋ → Voice input · Recognize on PC** (PC STT up to 30s), foreground mobile TTS playback synced with PC playback device settings |
 | **Layout & Backgrounds** | Draggable chat panel height (25–84%), independent phone character scale (50–600%) and X/Y placement (−300–400%), phone-only custom backgrounds (default, solid color, or photo with dim 0–75% & blur 0–16) |
-| **Security & Connectivity** | QR scan + explicit PC approval, pinned per-PC CA over HTTPS/WSS (no cleartext fallback), Android Keystore AES-GCM token storage, automatic LAN IP rediscovery (mDNS/NSD), manual address edit & connection diagnostics |
+| **Security & Connectivity** | QR scan + explicit PC approval, pinned per-PC CA over HTTPS/WSS (no cleartext fallback), Android Keystore AES-GCM token storage, automatic LAN IP rediscovery (mDNS/NSD), manual address edit (works over Tailscale/private VPN IPv4) & connection diagnostics |
 
 ---
 
@@ -93,7 +93,7 @@ adb devices -l
 adb -s <device-serial> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-1. Ensure your PC and Android phone are on the same private LAN.
+1. Ensure your PC and Android phone are on the same private LAN (or connected to the same private VPN such as Tailscale; see [docs/en/remote-connection.md](docs/en/remote-connection.md)).
 2. Enable the companion server in desktop **ENE** (or run `.venv\Scripts\python.exe -m tools.companion_smoke` in the `ENE` repo for a safe smoke test).
 3. Open **ENE Companion** on your phone, tap **QR Connect**, scan the PC QR code, and approve the pairing on PC.
 
@@ -171,16 +171,28 @@ See [docs/tls-transport.md](docs/tls-transport.md) (Korean) and [docs/character-
 
 </details>
 
+<details>
+<summary><strong>Connecting Across Different Networks (Tailscale / Private VPN)</strong></summary>
+
+- Even when your PC and phone are on different networks (e.g., home PC + mobile LTE/5G or external Wi-Fi), you can connect by installing **Tailscale** (or another private mesh VPN) on both devices and signing into the same account.
+- Because TLS validation is tied to your PC's pinned CA and `ene-<server_id>.invalid` SNI rather than the raw IP, switching to your PC's Tailscale **IPv4 address** (`100.x.y.z`) via **Edit Address** preserves existing pairing and certificate trust—no re-pairing required.
+- Automatic mDNS/NSD discovery does not run over VPN/LTE/5G, and IPv6 addresses (`fd7a:...`) are not supported; always enter the **IPv4** address and port (default `8765`), and ensure Windows Firewall allows that port on the VPN interface.
+
+See the full step-by-step guide in [docs/en/remote-connection.md](docs/en/remote-connection.md).
+
+</details>
+
 ---
 
 ## Documentation
 
 > [!NOTE]
-> The essential build, installation, and LAN setup guide is available in English, Korean, and Japanese. Additional design and validation documents below are currently maintained in Korean.
+> The essential build, installation, and remote connection guides are available in English, Korean, and Japanese. Additional design and validation documents below are currently maintained in Korean.
 
 | Document | Language | Topic |
 | :--- | :---: | :--- |
 | [docs/en/build-and-install.md](docs/en/build-and-install.md) | EN / KO / JA | Cubism Core placement, Gradle build, ADB install & LAN pairing |
+| [docs/en/remote-connection.md](docs/en/remote-connection.md) | EN / KO / JA | Connecting across different networks with Tailscale / private mesh VPN |
 | [docs/mobile-input.md](docs/mobile-input.md) | Korean | Camera sharing, photo attachments, PC STT voice input & backgrounds |
 | [docs/mobile-chat-layout.md](docs/mobile-chat-layout.md) | Korean | Full-screen layout, message splitting, View Thoughts & panel height |
 | [docs/chat-actions.md](docs/chat-actions.md) | Korean | Last-turn Edit & Reroll behavior and failure recovery |

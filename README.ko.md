@@ -28,7 +28,7 @@
 </p>
 
 > [!IMPORTANT]
-> **소스 공개 안내:** 완성 APK, Cubism Core, Live2D SDK 압축파일, 모델 파일은 이 저장소에 포함하지 않습니다. 빌드 전에 [로컬 빌드·설치 및 LAN 시험 안내](docs/build-and-install.md)를 먼저 따라 주세요. 이 앱은 같은 개인 LAN에서 실행 중인 PC용 [ENE](https://github.com/An-d-u/ENE)와 페어링해 사용합니다.
+> **소스 공개 안내:** 완성 APK, Cubism Core, Live2D SDK 압축파일, 모델 파일은 이 저장소에 포함하지 않습니다. 빌드 전에 [로컬 빌드·설치 및 LAN 시험 안내](docs/build-and-install.md)를 먼저 따라 주세요. 이 앱은 같은 개인 LAN에서 실행 중인 PC용 [ENE](https://github.com/An-d-u/ENE)와 페어링해 사용하며, 서로 다른 네트워크에서는 Tailscale 같은 사설 메시 VPN으로 연결할 수 있습니다([원격 연결 가이드](docs/remote-connection.md)).
 
 ---
 
@@ -55,7 +55,7 @@
 | **카메라 & 장면 인식** | 선택형 **＋ → 카메라 공유**(전면·후면 렌즈), 질문 시 카메라 참조 및 자동 관찰, PC와 관찰 주기(기본 30초 / 300초) 및 유지 턴 수(0~20턴, 기본 5턴) 동기화, 사진 액자 **본 장면** 요약 열람 |
 | **미디어 & 음성** | JPEG·PNG·정지 WebP 사진 최대 4장 첨부(EXIF·원본 파일명 제거), **＋ → 음성 입력 · PC에서 인식**(PC STT 최대 30초), PC 재생 기기 설정과 연동되는 포그라운드 모바일 TTS 재생 |
 | **배치 & 배경** | 드래그 가능한 채팅창 높이(25–84%), 휴대폰 전용 캐릭터 크기(50–600%)·가로/세로 위치(−300–400%), 휴대폰 전용 커스텀 배경(기본·단색·사진, 어둡기 0–75%·흐림 0–16) |
-| **보안 & 연결 복구** | QR 스캔 + PC 명시 승인, PC별 고정 CA 기반 HTTPS/WSS(평문 폴백 금지), Android Keystore AES-GCM 토큰 암호화, 같은 Wi-Fi 내 PC IP 자동 탐색(mDNS/NSD), 수동 주소 수정 및 연결 진단 |
+| **보안 & 연결 복구** | QR 스캔 + PC 명시 승인, PC별 고정 CA 기반 HTTPS/WSS(평문 폴백 금지), Android Keystore AES-GCM 토큰 암호화, 같은 Wi-Fi 내 PC IP 자동 탐색(mDNS/NSD), 수동 주소 수정(Tailscale 등 사설 VPN IPv4 지원) 및 연결 진단 |
 
 ---
 
@@ -93,7 +93,7 @@ adb devices -l
 adb -s <선택한-단말> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-1. PC와 안드로이드 휴대폰을 같은 개인 LAN에 연결합니다.
+1. PC와 안드로이드 휴대폰을 같은 개인 LAN에 연결합니다(다른 네트워크에서는 양 기기에 Tailscale 같은 사설 VPN을 설치해 연결할 수 있으며, 자세한 방법은 [docs/remote-connection.md](docs/remote-connection.md)를 참고하세요).
 2. 데스크톱 **ENE**에서 동반 앱 서버를 켭니다(AI·기억 호출 없이 연결만 시험하려면 `ENE` 저장소에서 `.venv\Scripts\python.exe -m tools.companion_smoke` 실행).
 3. 휴대폰에서 **ENE 동반 앱**을 열고 **QR 연결**을 눌러 PC의 QR 코드를 스캔한 뒤 PC에서 명시 승인합니다.
 
@@ -171,16 +171,28 @@ adb -s <선택한-단말> install -r app/build/outputs/apk/debug/app-debug.apk
 
 </details>
 
+<details>
+<summary><strong>다른 네트워크에서 연결하기 (Tailscale 등 사설 VPN)</strong></summary>
+
+- PC와 휴대폰이 같은 네트워크에 있지 않아도(예: 집 PC + 외부 Wi-Fi / 모바일 데이터 LTE·5G), 양쪽 기기에 **Tailscale** 같은 사설 메시 VPN을 설치하고 같은 계정으로 연결하면 원격으로 접속할 수 있습니다.
+- TLS 검증은 IP가 아닌 PC별 고정 CA와 `ene-<server_id>.invalid` SNI를 기준으로 하므로, 앱의 **주소 수정**에서 PC의 Tailscale **IPv4 주소**(`100.x.y.z`)로 바꾸기만 하면 기존 페어링과 인증서 신뢰가 그대로 유지됩니다(재페어링 불필요).
+- VPN·모바일 데이터 환경에서는 mDNS/NSD 자동 탐색이 동작하지 않으며 IPv6(`fd7a:...`)는 미지원이므로, 반드시 **IPv4** 주소와 포트(기본 `8765`)를 입력하고 Windows 방화벽에서 해당 포트가 허용되어 있는지 확인하세요.
+
+단계별 설정과 문제 해결은 [docs/remote-connection.md](docs/remote-connection.md)를 참고하세요.
+
+</details>
+
 ---
 
 ## 상세 문서
 
 > [!NOTE]
-> 필수 빌드·설치 및 LAN 연결 안내는 한국어·영어·일본어로 제공하며, 그 외 세부 설계·검증 문서는 현재 한국어로 관리합니다.
+> 필수 빌드·설치 및 원격 연결 안내는 한국어·영어·일본어로 제공하며, 그 외 세부 설계·검증 문서는 현재 한국어로 관리합니다.
 
 | 문서 | 언어 | 다루는 내용 |
 | :--- | :---: | :--- |
 | [docs/build-and-install.md](docs/build-and-install.md) | KO / EN / JA | Cubism Core 배치, Gradle 빌드, ADB 설치, LAN 시험 및 검증 기록 |
+| [docs/remote-connection.md](docs/remote-connection.md) | KO / EN / JA | Tailscale 등 사설 메시 VPN을 이용한 다른 네트워크 간 원격 연결 |
 | [docs/mobile-input.md](docs/mobile-input.md) | 한국어 | 카메라 공유, 사진 첨부, PC STT 음성 입력 및 커스텀 배경 |
 | [docs/mobile-chat-layout.md](docs/mobile-chat-layout.md) | 한국어 | 전체 화면 배치, 메시지 분할 표시, 생각 보기 및 채팅창 높이 |
 | [docs/chat-actions.md](docs/chat-actions.md) | 한국어 | 마지막 대화 수정·리롤 규칙 및 연결 실패 복구 |

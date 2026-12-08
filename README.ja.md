@@ -28,7 +28,7 @@
 </p>
 
 > [!IMPORTANT]
-> **ソースのみ公開のご案内:** ビルド済み APK、Cubism Core、Live2D SDK アーカイブ、モデルファイルはこのリポジトリに含まれていません。ビルド前に[ローカルビルド・インストール・LAN 接続ガイド](docs/ja/build-and-install.md)をご確認ください。本アプリは同じプライベート LAN 上のデスクトップ版 [ENE](https://github.com/An-d-u/ENE) とペアリングして使用します。
+> **ソースのみ公開のご案内:** ビルド済み APK、Cubism Core、Live2D SDK アーカイブ、モデルファイルはこのリポジトリに含まれていません。ビルド前に[ローカルビルド・インストール・LAN 接続ガイド](docs/ja/build-and-install.md)をご確認ください。本アプリは同じプライベート LAN 上のデスクトップ版 [ENE](https://github.com/An-d-u/ENE) とペアリングして使用します。別ネットワーク同士でも Tailscale などのプライベートメッシュ VPN を介して接続できます（[別ネットワークからの接続ガイド](docs/ja/remote-connection.md)）。
 
 ---
 
@@ -55,7 +55,7 @@
 | **カメラと場面認識** | オプトイン式 **＋ → カメラ共有**（前面／背面レンズ）、質問時のカメラ参照と自動観察、PC 同期の観察間隔（既定 30 秒 / 300 秒）と保持ターン数（0〜20、既定 5）、写真フレームアイコンによる **見た場面** 要約表示 |
 | **メディアと音声** | JPEG・PNG・静止 WebP 写真を最大 4 枚添付（EXIF・元ファイル名除去）、**＋ → 音声入力・PC で認識**（PC STT 最大 30 秒）、PC 再生デバイス設定と連動するフォアグラウンドモバイル TTS 再生 |
 | **配置と背景** | ドラッグ可能なチャットパネル高さ（25–84%）、スマホ専用のキャラクター拡大率（50–600%）および X/Y 配置（−300–400%）、スマホ専用カスタム背景（標準・単色・写真、暗さ 0–75%・ぼかし 0–16） |
-| **セキュリティと接続** | QR スキャン＋PC 明示承認、PC 別固定 CA による HTTPS/WSS（平文フォールバックなし）、Android Keystore AES-GCM トークン保護、同一 Wi-Fi 内の PC IP 自動検出（mDNS/NSD）、手動アドレス修正・接続診断 |
+| **セキュリティと接続** | QR スキャン＋PC 明示承認、PC 別固定 CA による HTTPS/WSS（平文フォールバックなし）、Android Keystore AES-GCM トークン保護、同一 Wi-Fi 内の PC IP 自動検出（mDNS/NSD）、手動アドレス修正（Tailscale などのプライベート VPN IPv4 対応）・接続診断 |
 
 ---
 
@@ -93,7 +93,7 @@ adb devices -l
 adb -s <端末シリアル> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-1. PC と Android 端末を同じプライベート LAN に接続します。
+1. PC と Android 端末を同じプライベート LAN に接続します（別ネットワークの場合は両端末に Tailscale などのプライベート VPN を導入して接続できます。手順は [docs/ja/remote-connection.md](docs/ja/remote-connection.md) を参照してください）。
 2. デスクトップ版 **ENE** でコンパニオンサーバーを有効にします（実 AI や記憶を呼ばずに接続だけ試す場合は、`ENE` リポジトリで `.venv\Scripts\python.exe -m tools.companion_smoke` を実行）。
 3. スマホで **ENE Companion** を開き、**QR 接続** から PC の QR コードをスキャンして PC 側で明示承認します。
 
@@ -171,16 +171,28 @@ adb -s <端末シリアル> install -r app/build/outputs/apk/debug/app-debug.apk
 
 </details>
 
+<details>
+<summary><strong>別ネットワークからの接続（Tailscale などのプライベート VPN）</strong></summary>
+
+- PC とスマホが異なるネットワークにあっても（自宅 PC ＋外出先 Wi-Fi や LTE/5G など）、両端末に **Tailscale** のようなプライベートメッシュ VPN を入れて同じアカウントで接続すればリモート接続できます。
+- TLS 検証は IP ではなく PC 別固定 CA と `ene-<server_id>.invalid` SNI に紐付いているため、**アドレス修正** で PC の Tailscale **IPv4 アドレス**（`100.x.y.z`）へ切り替えるだけで既存のペアリングと証明書信頼が維持されます（再ペアリング不要）。
+- VPN・モバイル通信では mDNS/NSD 自動検出は動作せず、IPv6（`fd7a:...`）も非対応のため、必ず **IPv4** アドレスとポート（既定 `8765`）を入力し、Windows ファイアウォールで該当ポートが許可されているか確認してください。
+
+詳しい手順とトラブルシューティングは [docs/ja/remote-connection.md](docs/ja/remote-connection.md) を参照してください。
+
+</details>
+
 ---
 
 ## ドキュメント
 
 > [!NOTE]
-> 必須のビルド・インストールおよび LAN 接続案内は日本語・英語・韓国語で提供しています。その他の設計・検証ドキュメントは現在韓国語で管理されています。
+> 必須のビルド・インストールおよび別ネットワーク接続案内は日本語・英語・韓国語で提供しています。その他の設計・検証ドキュメントは現在韓国語で管理されています。
 
 | ドキュメント | 言語 | 内容 |
 | :--- | :---: | :--- |
 | [docs/ja/build-and-install.md](docs/ja/build-and-install.md) | JA / EN / KO | Cubism Core 設置、Gradle ビルド、ADB インストール、LAN ペアリング |
+| [docs/ja/remote-connection.md](docs/ja/remote-connection.md) | JA / EN / KO | Tailscale などのプライベートメッシュ VPN を使った別ネットワーク間接続 |
 | [docs/mobile-input.md](docs/mobile-input.md) | 韓国語 | カメラ共有、写真添付、PC STT 音声入力、カスタム背景 |
 | [docs/mobile-chat-layout.md](docs/mobile-chat-layout.md) | 韓国語 | 全画面配置、メッセージ分割表示、思考表示、チャット高さ調整 |
 | [docs/chat-actions.md](docs/chat-actions.md) | 韓国語 | 最新ターンの編集・リロール仕様と失敗時リカバリ |
