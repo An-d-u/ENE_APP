@@ -1,5 +1,7 @@
 # 개발 APK와 조기 LAN 시험
 
+[English](en/build-and-install.md) · [한국어](build-and-install.md) · [日本語](ja/build-and-install.md)
+
 사진 보내기·PC STT 음성 입력·휴대폰 전용 배경은 [모바일 입력과 배경 안내](mobile-input.md)를 참조한다. 기존 등록을 유지하되 PC ENE와 APK를 함께 업데이트한다. 실제 단말 설치 시험은 별도로 확인한다.
 
 전체 화면 캐릭터와 반투명 대화창의 높이·배치·상단 설정 메뉴는 [휴대폰 대화 화면 배치](mobile-chat-layout.md)를 참조한다. 기존 앱 데이터와 캐릭터 배치를 유지해 업데이트한다.
